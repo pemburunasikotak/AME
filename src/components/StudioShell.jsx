@@ -59,7 +59,7 @@ const moduleMeta = {
   }
 };
 
-export default function StudioShell({ onLogout }) {
+export default function StudioShell({ user, onUserUpdated, onLogout }) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -80,16 +80,43 @@ export default function StudioShell({ onLogout }) {
   };
 
   const handleSaveHistory = async () => {
+    const iframe = document.querySelector('iframe.engine-frame, iframe#integrated-frame');
+    let snapshot = `Saved calculation snapshot for ${routeTitles[currentRoute]}`;
+    let payload = null;
+
+    if (iframe?.contentWindow) {
+      const requestId = `snap-${Date.now()}`;
+      const captured = await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          window.removeEventListener('message', onMsg);
+          resolve(null);
+        }, 500);
+        const onMsg = (event) => {
+          const d = event.data;
+          if (d?.channel === 'arus-offline-studio' && d.type === 'snapshot-data' && d.requestId === requestId) {
+            clearTimeout(timer);
+            window.removeEventListener('message', onMsg);
+            resolve(d);
+          }
+        };
+        window.addEventListener('message', onMsg);
+        iframe.contentWindow.postMessage({ channel: 'arus-offline-studio', type: 'capture-snapshot', requestId }, '*');
+      });
+      if (captured?.snapshot) snapshot = captured.snapshot;
+      if (captured?.payload) payload = captured.payload;
+    }
+
     try {
       await calculationService.saveCalculation({
         title: routeTitles[currentRoute] || 'Module Calculation',
         method: currentRoute,
-        snapshot: `Saved calculation snapshot for ${routeTitles[currentRoute]}`
+        snapshot,
+        payload
       });
-      setSaveStatus('Calculation saved to History');
+      setSaveStatus('Calculation saved to MySQL History');
       setTimeout(() => setSaveStatus(''), 3000);
     } catch {
-      setSaveStatus('Storage full or unavailable');
+      setSaveStatus('Failed to save to backend');
     }
   };
 
@@ -116,6 +143,7 @@ export default function StudioShell({ onLogout }) {
       <div className="main main-column">
         <Topbar
           crumb={routeTitles[currentRoute] || 'Resistance'}
+          user={user}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
           onSaveHistory={handleSaveHistory}
           saveDisabled={!isCalcModule}
@@ -179,7 +207,17 @@ export default function StudioShell({ onLogout }) {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/guide" element={<GuidePage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/account" element={<AccountPage onNavigate={(r) => navigate(`/${r}`)} onLogout={onLogout} />} />
+            <Route
+              path="/account"
+              element={
+                <AccountPage
+                  user={user}
+                  onUserUpdated={onUserUpdated}
+                  onNavigate={(r) => navigate(`/${r}`)}
+                  onLogout={onLogout}
+                />
+              }
+            />
             <Route path="/payment" element={<PaymentPage onNavigate={(r) => navigate(`/${r}`)} />} />
 
             {/* Default fallback */}

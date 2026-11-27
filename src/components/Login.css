@@ -89,6 +89,35 @@
   gap: 18px;
 }
 
+.arus-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: rgba(9, 20, 29, 0.55);
+  border: 1px solid #23485f;
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.arus-auth-tab {
+  border: none;
+  background: transparent;
+  color: #8ba8bc;
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.arus-auth-tab.active {
+  background: linear-gradient(135deg, #2bb8b2, #177eaa);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(43, 184, 178, 0.25);
+}
+
 .arus-login-error {
   background: rgba(229, 62, 62, 0.15);
   border: 1px solid rgba(229, 62, 62, 0.4);

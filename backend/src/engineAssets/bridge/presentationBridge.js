@@ -932,4 +932,40 @@
     }
     send('ready');
   });
+
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.channel !== 'arus-offline-studio' || data.type !== 'capture-snapshot') return;
+    try {
+      const inputs = {};
+      document.querySelectorAll('input[id], select[id]').forEach((el) => {
+        if (el.type === 'hidden' || el.type === 'file') return;
+        const val = el.type === 'checkbox' ? el.checked : el.value;
+        if (val !== '' && val !== null && val !== undefined) {
+          inputs[el.id] = val;
+        }
+      });
+      const metrics = [];
+      document.querySelectorAll('.metric, .result-card, .point-strip > div').forEach((node) => {
+        const text = node.textContent.replace(/\s+/g, ' ').trim();
+        if (text && text.length <= 160) metrics.push(text);
+      });
+      const summaryLines = [
+        `Module: ${moduleId}`,
+        metrics.length ? `Results: ${metrics.slice(0, 8).join(' | ')}` : 'Results: Active workspace state',
+        `Inputs (${Object.keys(inputs).length}): ${Object.entries(inputs).slice(0, 12).map(([k, v]) => `${k}=${v}`).join(', ')}`
+      ];
+      send('snapshot-data', {
+        requestId: data.requestId,
+        snapshot: summaryLines.join('\n'),
+        payload: { inputs, metrics: metrics.slice(0, 12) }
+      });
+    } catch (err) {
+      send('snapshot-data', {
+        requestId: data.requestId,
+        snapshot: `Saved calculation snapshot for ${moduleId}`,
+        payload: null
+      });
+    }
+  });
 })();

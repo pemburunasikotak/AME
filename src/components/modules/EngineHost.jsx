@@ -42,21 +42,25 @@ export default function EngineHost({
     }
   }, [engineId]);
 
-  // Effect 1: Initial document load and setup
+  // Effect 1: Initial document load and setup from Backend API
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !engine) return;
 
-    try {
-      const srcDoc = buildEngineDocument(engineId);
-      iframe.srcdoc = srcDoc;
-    } catch (err) {
-      console.error(`Failed to build document for engine ${engineId}:`, err);
-      setErrorMsg('Failed to initialize computation engine.');
-      setLoading(false);
-      if (onError) onError(err);
-      return;
-    }
+    let cancelled = false;
+
+    buildEngineDocument(engineId)
+      .then((srcDoc) => {
+        if (cancelled) return;
+        iframe.srcdoc = srcDoc;
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error(`Failed to load engine ${engineId} from backend:`, err);
+        setErrorMsg('Failed to load computation engine from backend server.');
+        setLoading(false);
+        if (onError) onError(err);
+      });
 
     let obs = null;
 
@@ -132,6 +136,7 @@ export default function EngineHost({
     window.addEventListener('message', handleMessage);
 
     return () => {
+      cancelled = true;
       if (obs) obs.disconnect();
       iframe.removeEventListener('load', handleLoad);
       window.removeEventListener('message', handleMessage);

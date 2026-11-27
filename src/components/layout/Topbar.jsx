@@ -3,12 +3,20 @@ import { Link } from 'react-router-dom';
 
 export default function Topbar({
   crumb,
+  user,
   onToggleSidebar,
   onSaveHistory,
   saveDisabled,
   saveStatus,
   onLogout
 }) {
+  const displayName = user?.name || user?.email || user?.username || 'My Account';
+  const initials = String(displayName)
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('') || 'AR';
 
   return (
     <header className="topbar app-header">
@@ -53,9 +61,10 @@ export default function Topbar({
           className="profile-trigger"
           to="/account"
           aria-label="Account"
+          title={displayName}
         >
-          <span className="account-text">My Account</span>
-          <span className="avatar">AR</span>
+          <span className="account-text">{displayName}</span>
+          <span className="avatar">{initials}</span>
         </Link>
 
         <button

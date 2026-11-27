@@ -410,8 +410,16 @@
     }finally{btn.disabled=false;btn.innerHTML='Calculate <span aria-hidden="true">→</span>'}
   }
 
-  function igAllDesigns(){try{const x=JSON.parse(localStorage.getItem(igDesignStoreKey)||'[]');return Array.isArray(x)?x:[]}catch{return []}}
-  function igWriteDesigns(data){localStorage.setItem(igDesignStoreKey,JSON.stringify(data.slice(0,100)))}
+  let igServerDesigns = null;
+  function igAllDesigns(){
+    if (Array.isArray(igServerDesigns)) return igServerDesigns;
+    try{const x=JSON.parse(localStorage.getItem(igDesignStoreKey)||'[]');return Array.isArray(x)?x:[]}catch{return []}
+  }
+  function igWriteDesigns(data){
+    const sliced = data.slice(0,100);
+    if (Array.isArray(igServerDesigns)) igServerDesigns = sliced;
+    try{localStorage.setItem(igDesignStoreKey,JSON.stringify(sliced))}catch{}
+  }
   function igCaptureNamedDesign(){igSaveForm();return {schema:'arus.integrated.design.v21',savedAt:new Date().toISOString(),name:ig.name,workspace:JSON.parse(JSON.stringify({...ig,savedRun:null,calculatedFour:null})),fields:Object.fromEntries(['selection-mode','design-d','kq-power','kq-rpm','kq-gear'].map(k=>[k,igF(k)?.value||'']))}}
   function igRefreshNamedPicker(prefer=''){
     const picker=igF('design-picker'),old=prefer||picker.value;
@@ -426,7 +434,10 @@
       const item=igCaptureNamedDesign();item.name=raw;item.workspace.name=raw;
       const list=igAllDesigns();const index=list.findIndex(x=>String(x.name).toLowerCase()===raw.toLowerCase());const existing=index>=0;
       if(index>=0)list.splice(index,1);list.unshift(item);igWriteDesigns(list);igRefreshNamedPicker('saved:0');
-      igAlert(`${existing ? "Project overwritten" : "Project saved"}: ${raw}. Inputs and selected sources are stored in this browser.`,'success');
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ channel: 'arus-integrated', type: 'save-project', project: item }, '*');
+      }
+      igAlert(`${existing ? "Project overwritten" : "Project saved"}: ${raw}. Inputs and selected sources are saved to your account.`,'success');
     }catch(e){igAlert('Unable to save design: '+e.message,'error')}
   }
   function igLoadNamedDesign(item){
@@ -651,15 +662,79 @@
   igF('calculate').addEventListener('click',igCalculate);
   igF('save').addEventListener('click',igSaveNamedDesign);
   igF('load-project').addEventListener('click',()=>{
-    const list=igAllDesigns();const select=document.getElementById('ig-load-project-choice');
+    const list=igAllDesigns();
+    const selectedIndex=list.findIndex(p=>String(p.name).toLowerCase()===igF('name').value.trim().toLowerCase());
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        channel: 'arus-integrated',
+        type: 'open-load-modal',
+        projects: list,
+        selectedIndex: selectedIndex >= 0 ? selectedIndex : 0
+      }, '*');
+      return;
+    }
+    const select=document.getElementById('ig-load-project-choice');
     select.replaceChildren();
     if(!list.length){const o=new Option('No saved projects in this browser','');select.add(o);}
     else for(let i=0;i<list.length;i++)select.add(new Option(list[i].name, String(i)));
-    const selectedIndex=list.findIndex(p=>String(p.name).toLowerCase()===igF('name').value.trim().toLowerCase());
     if(selectedIndex>=0)select.value=String(selectedIndex);
     document.getElementById('ig-load-project-confirm').disabled=list.length===0;
     igF('design-delete').disabled=list.length===0;
     document.getElementById('ig-project-dialog').showModal();
+  });
+
+  window.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.channel !== 'arus-integrated') return;
+    if (data.type === 'sync-projects' && Array.isArray(data.projects)) {
+      igServerDesigns = data.projects;
+      igRefreshNamedPicker();
+    } else if (data.type === 'load-project') {
+      const list = igAllDesigns();
+      const item = list[Number(data.index)];
+      if (!item) return;
+      try {
+        igLoadNamedDesign(item);
+        igAlert(`Project loaded: ${item.name}. Press Calculate to refresh the results.`, 'success');
+      } catch (e) {
+        igAlert('Unable to load project: ' + e.message, 'error');
+      }
+    } else if (data.type === 'delete-project') {
+      const list = igAllDesigns();
+      const idx = Number(data.index);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return;
+      const [removed] = list.splice(idx, 1);
+      try {
+        igWriteDesigns(list);
+        igRefreshNamedPicker();
+        igAlert(`Deleted saved project: ${removed.name}`, 'info');
+        window.parent?.postMessage({
+          channel: 'arus-integrated',
+          type: 'delete-project-by-id',
+          id: removed.id || null,
+          projects: igAllDesigns()
+        }, '*');
+      } catch (e) {
+        igAlert(e.message, 'error');
+      }
+    } else if (data.type === 'import-project-json') {
+      try {
+        const item = JSON.parse(data.text);
+        if (item.schema !== 'arus.integrated.design.v21' || !item.workspace || !item.fields) {
+          throw Error('Unsupported design file format.');
+        }
+        igLoadNamedDesign(item);
+        igSaveNamedDesign();
+        igAlert('Imported and saved design: ' + item.name, 'success');
+        window.parent?.postMessage({
+          channel: 'arus-integrated',
+          type: 'projects-updated',
+          projects: igAllDesigns()
+        }, '*');
+      } catch (e) {
+        igAlert('Import failed: ' + e.message, 'error');
+      }
+    }
   });
   document.getElementById('ig-load-project-confirm').addEventListener('click',()=>{
     const choice=document.getElementById('ig-load-project-choice').value;

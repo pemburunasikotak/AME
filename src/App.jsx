@@ -3,49 +3,40 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './components/LandingPage';
 import Login from './components/Login';
 import StudioShell from './components/StudioShell';
+import authService from './services/authService';
 import './App.css';
 
-const AUTH_KEY = 'arus_auth_session';
-
 export default function App() {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved =
-        localStorage.getItem(AUTH_KEY) || sessionStorage.getItem(AUTH_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(() => authService.getCurrentUser());
 
-  const handleLogin = (userData, remember) => {
+  const handleLogin = (userData) => {
     setUser(userData);
-    const json = JSON.stringify(userData);
-    if (remember) {
-      localStorage.setItem(AUTH_KEY, json);
-    } else {
-      sessionStorage.setItem(AUTH_KEY, json);
-    }
   };
 
   const handleLogout = () => {
-    localStorage.removeItem(AUTH_KEY);
-    sessionStorage.removeItem(AUTH_KEY);
+    authService.logout();
     setUser(null);
   };
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route
-          path="/"
-          element={<LandingPage user={user} />}
-        />
+        <Route path="/" element={<LandingPage user={user} />} />
         <Route
           path="/login"
           element={
             !user ? (
-              <Login onLogin={handleLogin} />
+              <Login onLogin={handleLogin} initialMode="login" />
+            ) : (
+              <Navigate to="/resistance" replace />
+            )
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            !user ? (
+              <Login onLogin={handleLogin} initialMode="register" />
             ) : (
               <Navigate to="/resistance" replace />
             )
@@ -55,7 +46,11 @@ export default function App() {
           path="/*"
           element={
             user ? (
-              <StudioShell onLogout={handleLogout} />
+              <StudioShell
+                user={user}
+                onUserUpdated={setUser}
+                onLogout={handleLogout}
+              />
             ) : (
               <Navigate to="/login" replace />
             )

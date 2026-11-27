@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import calculationService from '../../services/calculationService';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -7,15 +8,27 @@ export default function ContactPage() {
     topic: 'Technical question',
     message: ''
   });
+  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState({ type: '', text: '' });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const mailto = `mailto:Riyanprihandanu@gmail.com?subject=${encodeURIComponent(
-      `[ARUS Inquiry] ${formData.topic}`
-    )}&body=${encodeURIComponent(
-      `Name: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`
-    )}`;
-    window.location.href = mailto;
+    setStatus({ type: '', text: '' });
+    setSubmitting(true);
+    try {
+      await calculationService.sendContactMessage({
+        name: formData.name,
+        email: formData.email,
+        subject: formData.topic,
+        message: formData.message
+      });
+      setStatus({ type: 'success', text: 'Pesan Anda berhasil dikirim dan disimpan ke server.' });
+      setFormData((prev) => ({ ...prev, message: '' }));
+    } catch (err) {
+      setStatus({ type: 'error', text: err.message || 'Gagal mengirim pesan ke server.' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -31,6 +44,22 @@ export default function ContactPage() {
       <div className="contact-full">
         <form id="contact-form" className="card card-pad" onSubmit={handleSubmit}>
           <h2 className="panel-title">Send an inquiry</h2>
+          {status.text && (
+            <div
+              role="status"
+              style={{
+                padding: '10px 14px',
+                borderRadius: '8px',
+                margin: '12px 0',
+                fontSize: '13px',
+                background: status.type === 'error' ? '#fff5f5' : '#eefbf6',
+                border: `1px solid ${status.type === 'error' ? '#feb2b2' : '#9ae6b4'}`,
+                color: status.type === 'error' ? '#c53030' : '#22543d'
+              }}
+            >
+              {status.text}
+            </div>
+          )}
           <div className="contact-form-grid">
             <label className="field">
               Name
@@ -58,14 +87,15 @@ export default function ContactPage() {
             <label className="field full">
               Topic
               <select
-                className="select"
+                className="input"
                 name="topic"
                 value={formData.topic}
                 onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
               >
-                <option>Technical question</option>
-                <option>Calculation feedback</option>
-                <option>Project collaboration</option>
+                <option value="Technical question">Technical question</option>
+                <option value="Method & validation">Method &amp; validation</option>
+                <option value="Account & access">Account &amp; access</option>
+                <option value="Partnership">Partnership</option>
               </select>
             </label>
             <label className="field full">
@@ -73,34 +103,24 @@ export default function ContactPage() {
               <textarea
                 className="contact-input"
                 name="message"
-                minLength="10"
                 required
+                rows="4"
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-              ></textarea>
+              />
             </label>
           </div>
-          <div className="btn-row">
-            <button className="btn btn-primary" type="submit">
-              Open Email Draft
+          <div style={{ marginTop: '14px' }}>
+            <button
+              className="btn"
+              type="submit"
+              disabled={submitting}
+              style={{ background: '#197a98', borderColor: '#197a98', color: '#fff' }}
+            >
+              {submitting ? 'Mengirim...' : 'Send Message'}
             </button>
           </div>
         </form>
-        <div className="contact-aside">
-          <div className="card card-pad">
-            <h2 className="panel-title">ARUS Marine Engineering Project</h2>
-            <p className="contact-intro">Technical &amp; Project Coordination</p>
-            <a className="contact-link" href="mailto:Riyanprihandanu@gmail.com">
-              Riyanprihandanu@gmail.com
-            </a>
-          </div>
-          <div className="card card-pad">
-            <h2 className="panel-title">Include project context</h2>
-            <p className="contact-intro">
-              Include the calculation method, input conditions and the result or question you want to discuss.
-            </p>
-          </div>
-        </div>
       </div>
     </section>
   );

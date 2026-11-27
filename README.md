@@ -101,6 +101,32 @@ Saat masuk melalui halaman `/login`, tersedia kredensial bawaan untuk pengujian:
 
 ---
 
-## Kesiapan Integrasi Backend
+## Arsitektur Frontend & Backend (Express.js + MySQL)
 
-Lapisan service telah dipisahkan di `src/services/authService.js` dan `src/services/calculationService.js`. Untuk menghubungkan ke REST API backend di masa mendatang, cukup aktifkan flag `USE_BACKEND_AUTH` / `USE_BACKEND_API` dan sesuaikan `VITE_API_BASE_URL` tanpa perlu mengubah struktur komponen UI.
+Proyek ini telah dipisah menjadi:
+- **Frontend (Root `./`)**: React + Vite
+- **Backend (`./backend`)**: Express.js + MySQL (`mysql2`) + JWT (`jsonwebtoken`) + `bcryptjs`
+
+### Menjalankan Backend & MySQL:
+1. Import skema database MySQL:
+   ```bash
+   mysql -u root -p < backend/schema.sql
+   ```
+2. Salin konfigurasi environment backend:
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+   Sesuaikan `DB_USER`, `DB_PASSWORD`, `DB_NAME`, dan `JWT_SECRET` di `backend/.env`.
+3. Install & isi data awal (*demo user* + katalog mesin):
+   ```bash
+   cd backend
+   npm install
+   npm run seed
+   npm run dev
+   ```
+   Backend akan berjalan di `http://localhost:4000` (endpoint health: `GET /api/health`).
+4. Untuk mengaktifkan mode Backend API di Frontend, buat file `.env` di root proyek:
+   ```env
+   VITE_USE_BACKEND=true
+   ```
+   Vite dev server sudah dikonfigurasi dengan proxy `/api` → `http://localhost:4000` di `vite.config.js`.
